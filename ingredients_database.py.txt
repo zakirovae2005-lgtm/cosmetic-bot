@@ -1,0 +1,794 @@
+INGREDIENTS_DATABASE = {
+    # ==================== УВЛАЖНИТЕЛИ (HUMECTANTS) ====================
+    "glycerin": {
+        "name": "Глицерин",
+        "rating": "🟢",
+        "category": "humectant",
+        "description": "Мощный увлажнитель, притягивает воду из воздуха в кожу",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Увлажнение"
+    },
+    "hyaluronic acid": {
+        "name": "Гиалуроновая кислота",
+        "rating": "🟢", 
+        "category": "humectant",
+        "description": "Супер-увлажнитель, удерживает влагу в 1000 раз больше своего веса",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Интенсивное увлажнение"
+    },
+    "sodium hyaluronate": {
+        "name": "Гиалуронат натрия",
+        "rating": "🟢",
+        "category": "humectant", 
+        "description": "Производное гиалуроновой кислоты, лучше проникает в кожу",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Глубокое увлажнение"
+    },
+    "butylene glycol": {
+        "name": "Бутиленгликоль",
+        "rating": "🟢",
+        "category": "humectant",
+        "description": "Увлажнитель и растворитель, улучшает проникновение других компонентов",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Увлажнение, транспорт"
+    },
+    "panthenol": {
+        "name": "Пантенол (Провитамин B5)",
+        "rating": "🟢",
+        "category": "humectant",
+        "description": "Увлажняет, успокаивает и восстанавливает кожу",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Увлажнение, восстановление"
+    },
+    "allantoin": {
+        "name": "Аллантоин",
+        "rating": "🟢",
+        "category": "humectant",
+        "description": "Успокаивает, увлажняет и способствует заживлению",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Успокаивающее, увлажнение"
+    },
+    "trehalose": {
+        "name": "Трегалоза",
+        "rating": "🟢",
+        "category": "humectant",
+        "description": "Натуральный сахар, защищает клетки от обезвоживания",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Защита от обезвоживания"
+    },
+
+    # ==================== ЭМОЛЕНТЫ И ОККЛЮЗИВЫ ====================
+    "ceramide": {
+        "name": "Церамиды",
+        "rating": "🟢",
+        "category": "emollient",
+        "description": "Восстанавливают липидный барьер кожи, защищают от потери влаги",
+        "good_for": ["сухая", "чувствительная", "нормальная"],
+        "bad_for": ["жирная"],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Восстановление барьера"
+    },
+    "squalane": {
+        "name": "Сквалан",
+        "rating": "🟢",
+        "category": "emollient",
+        "description": "Легкое масло, близкое к кожному себуму, некомедогенное",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Увлажнение, смягчение"
+    },
+    "jojoba oil": {
+        "name": "Масло жожоба",
+        "rating": "🟢",
+        "category": "emollient",
+        "description": "Жидкий воск, схожий с кожным салом, регулирует работу сальных желез",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 1,
+        "function": "Увлажнение, балансирование"
+    },
+    "niacinamide": {
+        "name": "Ниацинамид (Витамин B3)",
+        "rating": "🟢",
+        "category": "active",
+        "description": "Уменьшает воспаления, выравнивает тон, укрепляет барьер",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Многофункциональный актив"
+    },
+    "centella asiatica": {
+        "name": "Центелла азиатская",
+        "rating": "🟢",
+        "category": "soothing",
+        "description": "Сильное противовоспалительное, заживляет, успокаивает",
+        "good_for": ["чувствительная", "проблемная", "все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Успокаивающее, заживляющее"
+    },
+    "madecassoside": {
+        "name": "Мадекассозид",
+        "rating": "🟢",
+        "category": "soothing",
+        "description": "Активный компонент центеллы, мощное противовоспалительное",
+        "good_for": ["чувствительная", "проблемная"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Противовоспалительное"
+    },
+    "licorice root extract": {
+        "name": "Экстракт корня солодки",
+        "rating": "🟢",
+        "category": "soothing",
+        "description": "Осветляет, успокаивает, снимает покраснения",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Осветление, успокаивание"
+    },
+    "green tea extract": {
+        "name": "Экстракт зеленого чая",
+        "rating": "🟢",
+        "category": "antioxidant",
+        "description": "Антиоксидант, противовоспалительное, защищает от УФ",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Антиоксидант, защита"
+    },
+
+    # ==================== АКТИВНЫЕ КОМПОНЕНТЫ ====================
+    # Витамин C и производные
+    "ascorbic acid": {
+        "name": "Аскорбиновая кислота (Витамин C)",
+        "rating": "🟢",
+        "category": "active",
+        "description": "Мощный антиоксидант, осветляет, стимулирует коллаген",
+        "good_for": ["все типы"],
+        "bad_for": ["очень чувствительная"],
+        "irritation": 2,
+        "comedogenic": 0,
+        "function": "Антиоксидант, осветление"
+    },
+    "magnesium ascorbyl phosphate": {
+        "name": "Магния аскорбил фосфат",
+        "rating": "🟢",
+        "category": "active",
+        "description": "Стабильная форма витамина C, менее раздражающая",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 1,
+        "comedogenic": 0,
+        "function": "Антиоксидант, осветление"
+    },
+
+    # Ретинол и ретиноиды
+    "retinol": {
+        "name": "Ретинол",
+        "rating": "🟡",
+        "category": "active",
+        "description": "Золотой стандарт anti-age, обновляет кожу, но может раздражать",
+        "good_for": ["нормальная", "жирная", "комбинированная"],
+        "bad_for": ["чувствительная", "сухая"],
+        "irritation": 3,
+        "comedogenic": 1,
+        "function": "Антивозрастной, обновление"
+    },
+    "retinal": {
+        "name": "Ретинальдегид",
+        "rating": "🟡",
+        "category": "active",
+        "description": "Более эффективный чем ретинол, но может сильнее раздражать",
+        "good_for": ["нормальная", "жирная"],
+        "bad_for": ["чувствительная", "сухая"],
+        "irritation": 4,
+        "comedogenic": 1,
+        "function": "Антивозрастной"
+    },
+
+    # AHA кислоты
+    "glycolic acid": {
+        "name": "Гликолевая кислота",
+        "rating": "🟡",
+        "category": "exfoliant",
+        "description": "AHA кислота, отшелушивает поверхность, улучшает текстуру",
+        "good_for": ["жирная", "нормальная", "комбинированная"],
+        "bad_for": ["чувствительная", "сухая"],
+        "irritation": 3,
+        "comedogenic": 0,
+        "function": "Отшелушивание, обновление"
+    },
+    "lactic acid": {
+        "name": "Молочная кислота",
+        "rating": "🟡",
+        "category": "exfoliant",
+        "description": "Более мягкая AHA кислота, увлажняет и отшелушивает",
+        "good_for": ["сухая", "нормальная", "чувствительная"],
+        "bad_for": [],
+        "irritation": 2,
+        "comedogenic": 0,
+        "function": "Отшелушивание, увлажнение"
+    },
+
+    # BHA кислоты
+    "salicylic acid": {
+        "name": "Салициловая кислота",
+        "rating": "🟡",
+        "category": "exfoliant",
+        "description": "BHA кислота, растворяет сало в порах, противовоспалительное",
+        "good_for": ["жирная", "комбинированная", "проблемная"],
+        "bad_for": ["сухая", "очень чувствительная"],
+        "irritation": 2,
+        "comedogenic": 0,
+        "function": "Очищение пор, против акне"
+    },
+
+    # PHA кислоты
+    "gluconolactone": {
+        "name": "Глюконолактон",
+        "rating": "🟢",
+        "category": "exfoliant",
+        "description": "PHA кислота, мягкое отшелушивание, антиоксидант",
+        "good_for": ["чувствительная", "сухая", "все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Мягкое отшелушивание"
+    },
+
+    # ==================== АНТИОКСИДАНТЫ ====================
+    "tocopherol": {
+        "name": "Токоферол (Витамин E)",
+        "rating": "🟢",
+        "category": "antioxidant",
+        "description": "Антиоксидант, защищает от свободных радикалов, стабилизирует другие активы",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 1,
+        "function": "Антиоксидант, стабилизация"
+    },
+    "ferulic acid": {
+        "name": "Феруловая кислота",
+        "rating": "🟢",
+        "category": "antioxidant",
+        "description": "Усиливает действие витаминов C и E, защищает от УФ",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Антиоксидант, стабилизация"
+    },
+
+    # ==================== ОСВЕТЛЯЮЩИЕ КОМПОНЕНТЫ ====================
+    "arbutin": {
+        "name": "Арбутин",
+        "rating": "🟢",
+        "category": "brightening",
+        "description": "Натуральный осветлитель из толокнянки, ингибирует меланин",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Осветление пигментных пятен"
+    },
+    "azelaic acid": {
+        "name": "Азелаиновая кислота",
+        "rating": "🟢",
+        "category": "multifunctional",
+        "description": "Против акне, осветляет, противовоспалительное",
+        "good_for": ["проблемная", "чувствительная", "все типы"],
+        "bad_for": [],
+        "irritation": 1,
+        "comedogenic": 0,
+        "function": "Против акне + осветление"
+    },
+
+    # ==================== КОМПОНЕНТЫ ПРОТИВ АКНЕ ====================
+    "zinc pca": {
+        "name": "Цинк PCA",
+        "rating": "🟢",
+        "category": "acne",
+        "description": "Регулирует работу сальных желез, антибактериальное",
+        "good_for": ["жирная", "проблемная"],
+        "bad_for": ["сухая"],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Регуляция себума"
+    },
+    "zinc oxide": {
+        "name": "Оксид цинка",
+        "rating": "🟢",
+        "category": "acne",
+        "description": "Противовоспалительное, подсушивающее, также УФ-фильтр",
+        "good_for": ["проблемная", "чувствительная"],
+        "bad_for": ["очень сухая"],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Противовоспалительное"
+    },
+
+    # ==================== ПАВ (ПОВЕРХНОСТНО-АКТИВНЫЕ ВЕЩЕСТВА) ====================
+    # Мягкие ПАВ
+    "cocamidopropyl betaine": {
+        "name": "Кокамидопропил бетаин",
+        "rating": "🟢",
+        "category": "surfactant",
+        "description": "Мягкий ПАВ из кокосового масла, хорошо пенится",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Очищение"
+    },
+    "decyl glucoside": {
+        "name": "Децил глюкозид",
+        "rating": "🟢",
+        "category": "surfactant",
+        "description": "Очень мягкий ПАВ из кукурузы и кокоса",
+        "good_for": ["чувствительная", "сухая", "все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Мягкое очищение"
+    },
+
+    # Агрессивные ПАВ
+    "sodium lauryl sulfate": {
+        "name": "Лаурилсульфат натрия (SLS)",
+        "rating": "🔴",
+        "category": "surfactant",
+        "description": "Сильный ПАВ, может сушить и раздражать кожу",
+        "good_for": ["жирная"],
+        "bad_for": ["сухая", "чувствительная", "нормальная"],
+        "irritation": 4,
+        "comedogenic": 2,
+        "function": "Сильное очищение"
+    },
+    "sodium laureth sulfate": {
+        "name": "Лауретсульфат натрия (SLES)",
+        "rating": "🔴",
+        "category": "surfactant",
+        "description": "Менее агрессивный чем SLS, но все еще может раздражать",
+        "good_for": ["жирная"],
+        "bad_for": ["сухая", "чувствительная"],
+        "irritation": 3,
+        "comedogenic": 1,
+        "function": "Очищение"
+    },
+
+    # ==================== КОНСЕРВАНТЫ ====================
+    # Безопасные консерванты
+    "potassium sorbate": {
+        "name": "Сорбат калия",
+        "rating": "🟢",
+        "category": "preservative",
+        "description": "Мягкий консервант, разрешен в натуральной косметике",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Консервация"
+    },
+    "sodium benzoate": {
+        "name": "Бензоат натрия",
+        "rating": "🟢",
+        "category": "preservative",
+        "description": "Безопасный консервант при низких концентрациях",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Консервация"
+    },
+
+    # Спорные консерванты
+    "phenoxyethanol": {
+        "name": "Феноксиэтанол",
+        "rating": "🟡",
+        "category": "preservative",
+        "description": "Распространенный консервант, безопасен до 1%",
+        "good_for": ["все типы"],
+        "bad_for": ["очень чувствительная"],
+        "irritation": 1,
+        "comedogenic": 0,
+        "function": "Консервация"
+    },
+    "methylparaben": {
+        "name": "Метилпарабен",
+        "rating": "🟡",
+        "category": "preservative",
+        "description": "Парабен, безопасен по мнению большинства исследований",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Консервация"
+    },
+
+    # Опасные консерванты
+    "formaldehyde": {
+        "name": "Формальдегид",
+        "rating": "🔴",
+        "category": "preservative",
+        "description": "Канцероген, запрещен во многих странах",
+        "good_for": [],
+        "bad_for": ["все типы"],
+        "irritation": 5,
+        "comedogenic": 0,
+        "function": "Консервация"
+    },
+
+    # ==================== СПИРТЫ ====================
+    "alcohol denat": {
+        "name": "Денатурированный спирт",
+        "rating": "🔴",
+        "category": "solvent",
+        "description": "Сильно сушит кожу, разрушает защитный барьер",
+        "good_for": ["жирная"],
+        "bad_for": ["сухая", "чувствительная", "нормальная"],
+        "irritation": 4,
+        "comedogenic": 0,
+        "function": "Растворитель, быстрое высыхание"
+    },
+    "ethanol": {
+        "name": "Этанол",
+        "rating": "🔴",
+        "category": "solvent",
+        "description": "Сушит кожу, как и денатурат",
+        "good_for": [],
+        "bad_for": ["все типы"],
+        "irritation": 4,
+        "comedogenic": 0,
+        "function": "Растворитель"
+    },
+    "cetyl alcohol": {
+        "name": "Цетиловый спирт",
+        "rating": "🟢",
+        "category": "emollient",
+        "description": "Жирный спирт, не сушит, а наоборот смягчает кожу",
+        "good_for": ["сухая", "нормальная"],
+        "bad_for": ["жирная"],
+        "irritation": 0,
+        "comedogenic": 1,
+        "function": "Смягчение, эмолент"
+    },
+
+    # ==================== СИЛИКОНЫ ====================
+    "dimethicone": {
+        "name": "Диметикон",
+        "rating": "🟡",
+        "category": "emollient",
+        "description": "Силикон, создает защитную пленку, может забивать поры",
+        "good_for": ["сухая", "нормальная"],
+        "bad_for": ["жирная", "проблемная"],
+        "irritation": 0,
+        "comedogenic": 2,
+        "function": "Создание пленки, разглаживание"
+    },
+    "cyclopentasiloxane": {
+        "name": "Циклопентасилоксан",
+        "rating": "🟡",
+        "category": "emollient",
+        "description": "Летучий силикон, улучшает текстуру продуктов",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Улучшение текстуры"
+    },
+
+    # ==================== МАСЛА ====================
+    "mineral oil": {
+        "name": "Минеральное масло",
+        "rating": "🔴",
+        "category": "emollient",
+        "description": "Петролатум, может забивать поры, спорная эффективность",
+        "good_for": ["очень сухая"],
+        "bad_for": ["жирная", "проблемная", "комбинированная"],
+        "irritation": 0,
+        "comedogenic": 3,
+        "function": "Окклюзив"
+    },
+    "coconut oil": {
+        "name": "Кокосовое масло",
+        "rating": "🔴",
+        "category": "emollient",
+        "description": "Сильно комедогенное масло, забивает поры",
+        "good_for": ["очень сухая"],
+        "bad_for": ["жирная", "проблемная", "комбинированная", "нормальная"],
+        "irritation": 1,
+        "comedogenic": 4,
+        "function": "Увлажнение"
+    },
+    "rosehip oil": {
+        "name": "Масло шиповника",
+        "rating": "🟢",
+        "category": "emollient",
+        "description": "Богато витаминами, некомедогенное, осветляет шрамы",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 1,
+        "function": "Увлажнение, регенерация"
+    },
+    "argan oil": {
+        "name": "Аргановое масло",
+        "rating": "🟢",
+        "category": "emollient",
+        "description": "Легкое масло, богато витамином E, некомедогенное",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Увлажнение, антиоксидант"
+    },
+
+    # ==================== ОТДУШКИ ====================
+    "parfum": {
+        "name": "Парфюм (Отдушка)",
+        "rating": "🔴",
+        "category": "fragrance",
+        "description": "Синтетическая отдушка, частый аллерген",
+        "good_for": [],
+        "bad_for": ["все типы", "особенно чувствительная"],
+        "irritation": 3,
+        "comedogenic": 0,
+        "function": "Ароматизация"
+    },
+    "fragrance": {
+        "name": "Фрэгранс (Отдушка)",
+        "rating": "🔴",
+        "category": "fragrance",
+        "description": "Синтетическая отдушка, может вызывать аллергии",
+        "good_for": [],
+        "bad_for": ["все типы"],
+        "irritation": 3,
+        "comedogenic": 0,
+        "function": "Ароматизация"
+    },
+
+    # ==================== УФ-ФИЛЬТРЫ ====================
+    "zinc oxide": {
+        "name": "Оксид цинка",
+        "rating": "🟢",
+        "category": "sunscreen",
+        "description": "Минеральный фильтр широкого спектра, безопасен",
+        "good_for": ["чувствительная", "все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Физическая защита от УФ"
+    },
+    "titanium dioxide": {
+        "name": "Диоксид титана",
+        "rating": "🟢",
+        "category": "sunscreen",
+        "description": "Минеральный фильтр, защищает от UVB",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Физическая защита от УФ"
+    },
+
+    # ==================== РАСТИТЕЛЬНЫЕ ЭКСТРАКТЫ ====================
+    "aloe vera": {
+        "name": "Алоэ вера",
+        "rating": "🟢",
+        "category": "soothing",
+        "description": "Успокаивает, увлажняет, заживляет",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Успокаивающее, увлажнение"
+    },
+    "chamomile extract": {
+        "name": "Экстракт ромашки",
+        "rating": "🟢",
+        "category": "soothing",
+        "description": "Успокаивает, снимает покраснения",
+        "good_for": ["чувствительная", "все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Успокаивающее"
+    },
+
+    # ==================== ПЕПТИДЫ ====================
+    "matrixyl": {
+        "name": "Матриксил (Palmitoyl Pentapeptide-4)",
+        "rating": "🟢",
+        "category": "peptide",
+        "description": "Стимулирует выработку коллагена, уменьшает морщины",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Стимуляция коллагена"
+    },
+    "argireline": {
+        "name": "Аргирелин (Acetyl Hexapeptide-8)",
+        "rating": "🟢",
+        "category": "peptide",
+        "description": "Расслабляет мимические морщины, ботокс-эффект",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Расслабление мышц"
+    },
+
+    # ==================== ДРУГИЕ ====================
+    "water": {
+        "name": "Вода (Aqua)",
+        "rating": "🟢",
+        "category": "solvent",
+        "description": "Основа большинства косметических средств",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Растворитель, основа"
+    },
+    "xanthan gum": {
+        "name": "Ксантановая камедь",
+        "rating": "🟢",
+        "category": "thickener",
+        "description": "Натуральный загуститель, безопасен",
+        "good_for": ["все типы"],
+        "bad_for": [],
+        "irritation": 0,
+        "comedogenic": 0,
+        "function": "Загущение"
+    },
+}
+
+# Синонимы и альтернативные написания
+INGREDIENT_SYNONYMS = {
+    # Русские названия
+    "глицерин": "glycerin",
+    "гиалуроновая кислота": "hyaluronic acid",
+    "гиалуронат натрия": "sodium hyaluronate",
+    "пантенол": "panthenol",
+    "аллантоин": "allantoin",
+    "ниацинамид": "niacinamide",
+    "салициловая кислота": "salicylic acid",
+    "гликолевая кислота": "glycolic acid",
+    "молочная кислота": "lactic acid",
+    "ретинол": "retinol",
+    "сквалан": "squalane",
+    "церамиды": "ceramide",
+    "алоэ вера": "aloe vera",
+    "арбутин": "arbutin",
+    "центелла азиатская": "centella asiatica",
+    
+    # Альтернативные написания
+    "vitamin c": "ascorbic acid",
+    "vitamin e": "tocopherol",
+    "vitamin b3": "niacinamide",
+    "vitamin b5": "panthenol",
+    "bha": "salicylic acid",
+    "aha": "glycolic acid",
+    "ha": "hyaluronic acid",
+    "sls": "sodium lauryl sulfate",
+    "sles": "sodium laureth sulfate",
+    
+    # Английские варианты
+    "glycerine": "glycerin",
+    "hyaluronate": "sodium hyaluronate",
+    "vit c": "ascorbic acid",
+    "vit e": "tocopherol",
+    "retin a": "retinol",
+    "niacin": "niacinamide",
+}
+
+def get_ingredient_info(ingredient_name):
+    """Получить информацию об ингредиенте из базы данных"""
+    ingredient_lower = ingredient_name.lower().strip()
+    
+    # Проверяем синонимы
+    if ingredient_lower in INGREDIENT_SYNONYMS:
+        real_name = INGREDIENT_SYNONYMS[ingredient_lower]
+        ingredient_lower = real_name
+    
+    # Ищем в основной базе
+    for key, info in INGREDIENTS_DATABASE.items():
+        if key in ingredient_lower or ingredient_lower in key:
+            return info
+    
+    # Проверяем частичные совпадения
+    for key, info in INGREDIENTS_DATABASE.items():
+        if any(word in ingredient_lower for word in key.split()) or \
+           any(word in key for word in ingredient_lower.split()):
+            return info
+    
+    return None
+
+def search_ingredients(query):
+    """Поиск ингредиентов по названию или функции"""
+    query = query.lower()
+    results = []
+    
+    for name, info in INGREDIENTS_DATABASE.items():
+        if (query in name or 
+            query in info["name"].lower() or
+            query in info["description"].lower() or
+            query in info["function"].lower()):
+            results.append((name, info))
+    
+    return results[:15]  # Ограничиваем результаты
+
+def get_skin_type_recommendations(skin_type):
+    """Рекомендации по ингредиентам для определенного типа кожи"""
+    recommendations = {
+        "сухая": [
+            "hyaluronic acid", "ceramide", "squalane", "panthenol",
+            "rosehip oil", "argan oil", "cetyl alcohol"
+        ],
+        "жирная": [
+            "niacinamide", "salicylic acid", "zinc pca", "green tea extract"
+        ],
+        "чувствительная": [
+            "centella asiatica", "aloe vera", "chamomile extract",
+            "panthenol", "allantoin", "madecassoside"
+        ],
+        "комбинированная": [
+            "niacinamide", "hyaluronic acid", "salicylic acid (точечно)",
+            "green tea extract", "zinc pca"
+        ],
+        "нормальная": [
+            "retinol", "ascorbic acid", "peptides", "antioxidants"
+        ],
+        "проблемная": [
+            "salicylic acid", "azelaic acid", "niacinamide", "zinc",
+            "centella asiatica"
+        ]
+    }
+    
+    return recommendations.get(skin_type, [])
+
+def get_avoid_for_skin_type(skin_type):
+    """Ингредиенты, которых следует избегать для определенного типа кожи"""
+    avoid = {
+        "сухая": ["alcohol denat", "sls", "sles", "fragrance", "menthol"],
+        "жирная": ["coconut oil", "mineral oil", "petrolatum", "heavy butters"],
+        "чувствительная": ["fragrance", "alcohol", "essential oils", "acids"],
+        "комбинированная": ["heavy oils", "alcohol (в сухих зонах)"],
+        "нормальная": [],
+        "проблемная": ["coconut oil", "heavy emollients"]
+    }
+    
+    return avoid.get(skin_type, [])

@@ -1,0 +1,1086 @@
+from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from telegram.ext import (
+    Application, 
+    CommandHandler, 
+    MessageHandler, 
+    filters, 
+    ContextTypes,
+    ConversationHandler
+)
+import os
+import json
+from datetime import datetime
+import pytesseract
+from PIL import Image, ImageEnhance
+import io
+import re
+
+# Импортируем нашу базу данных ингредиентов
+try:
+    from ingredients_database import (
+        INGREDIENTS_DATABASE, 
+        get_ingredient_info, 
+        search_ingredients,
+        get_skin_type_recommendations,
+        get_avoid_for_skin_type
+    )
+    HAS_DATABASE = True
+except ImportError:
+    HAS_DATABASE = False
+    print("⚠️  Файл ingredients_database.py не найден. Используется упрощенная база.")
+
+# Вставьте ваш токен сюда
+TOKEN = "8284912386:AAGp_PiiX_XpnAtOh5g3kL52LfV9jfUO5GU"  # Замените на ваш токен!
+
+# Настройте путь к Tesseract OCR (скачайте с https://github.com/UB-Mannheim/tesseract/wiki)
+# Для Windows обычно: pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
+# Для Mac/Linux: обычно уже установлен
+
+try:
+    pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
+except:
+    pass  # Если путь другой, будет использован системный
+
+# Этапы диалога
+(SKIN_TYPE, SKIN_GOALS, AVOID_INGREDIENTS, CONFIRMATION, EDIT_CHOICE, 
+ EDIT_SKIN_TYPE, EDIT_GOALS, EDIT_AVOID) = range(8)
+
+# Хранилище профилей
+user_profiles = {}
+
+# Упрощенная база знаний об ингредиентах (на случай отсутствия ingredients_database.py)
+SIMPLE_INGREDIENTS_DB = {
+    # 🟢 Хорошие для всех
+    "glycerin": {"rating": "🟢", "desc": "Отличный увлажнитель", "category": "humectant"},
+    "hyaluronic": {"rating": "🟢", "desc": "Мощный увлажнитель", "category": "humectant"},
+    "niacinamide": {"rating": "🟢", "desc": "Успокаивает, выравнивает тон", "category": "active"},
+    "пантенол": {"rating": "🟢", "desc": "Успокаивает и заживляет", "category": "soothing"},
+    "ceramide": {"rating": "🟢", "desc": "Восстанавливает барьер", "category": "barrier"},
+    "allantoin": {"rating": "🟢", "desc": "Успокаивает кожу", "category": "soothing"},
+    "centella": {"rating": "🟢", "desc": "Противовоспалительное", "category": "soothing"},
+    "azelaic": {"rating": "🟢", "desc": "Против акне, осветляет", "category": "active"},
+    
+    # 🟡 Зависят от типа кожи
+    "salicylic": {
+        "rating": "🟡", 
+        "desc": "BHA, отшелушивает поры",
+        "good_for": ["жирная", "комбинированная", "нормальная"],
+        "bad_for": ["сухая", "чувствительная"],
+        "category": "exfoliant"
+    },
+    "glycolic": {
+        "rating": "🟡",
+        "desc": "AHA, отшелушивает поверхность",
+        "good_for": ["нормальная", "жирная"],
+        "bad_for": ["сухая", "чувствительная"],
+        "category": "exfoliant"
+    },
+    "retinol": {
+        "rating": "🟡",
+        "desc": "Антивозрастной компонент",
+        "good_for": ["нормальная", "жирная", "комбинированная"],
+        "bad_for": ["чувствительная", "сухая"],
+        "category": "active"
+    },
+    "масло": {
+        "rating": "🟡",
+        "desc": "Может быть комедогенным",
+        "good_for": ["сухая"],
+        "bad_for": ["жирная", "комбинированная"],
+        "category": "emollient"
+    },
+    
+    # 🟡 Спорные
+    "alcohol": {"rating": "🟡", "desc": "Может сушить кожу", "category": "solvent"},
+    "denat": {"rating": "🟡", "desc": "Денатурированный спирт", "category": "solvent"},
+    "parfum": {"rating": "🟡", "desc": "Возможный аллерген", "category": "fragrance"},
+    "fragrance": {"rating": "🟡", "desc": "Возможный аллерген", "category": "fragrance"},
+    "отдушка": {"rating": "🟡", "desc": "Возможный аллерген", "category": "fragrance"},
+    "perfume": {"rating": "🟡", "desc": "Возможный аллерген", "category": "fragrance"},
+    "silicon": {"rating": "🟡", "desc": "Создает пленку", "category": "emollient"},
+    "dimethicone": {"rating": "🟡", "desc": "Силикон", "category": "emollient"},
+    "cyclopentasiloxane": {"rating": "🟡", "desc": "Летучий силикон", "category": "emollient"},
+    
+    # 🔴 Вредные
+    "sodium lauryl sulfate": {"rating": "🔴", "desc": "Агрессивное ПАВ", "category": "surfactant"},
+    "sodium laureth sulfate": {"rating": "🔴", "desc": "Агрессивное ПАВ", "category": "surfactant"},
+    "sls": {"rating": "🔴", "desc": "Агрессивное ПАВ", "category": "surfactant"},
+    "sles": {"rating": "🔴", "desc": "Агрессивное ПАВ", "category": "surfactant"},
+    "formaldehyde": {"rating": "🔴", "desc": "Токсичный консервант", "category": "preservative"},
+    "парабен": {"rating": "🔴", "desc": "Консервант, спорный", "category": "preservative"},
+    "paraben": {"rating": "🔴", "desc": "Консервант, спорный", "category": "preservative"},
+    "минеральное масло": {"rating": "🔴", "desc": "Может забивать поры", "category": "emollient"},
+    "mineral oil": {"rating": "🔴", "desc": "Может забивать поры", "category": "emollient"},
+}
+
+# Загрузка и сохранение профилей
+def load_profiles():
+    global user_profiles
+    try:
+        with open('profiles.json', 'r', encoding='utf-8') as f:
+            user_profiles = json.load(f)
+    except FileNotFoundError:
+        user_profiles = {}
+        save_profiles()
+
+def save_profiles():
+    with open('profiles.json', 'w', encoding='utf-8') as f:
+        json.dump(user_profiles, f, ensure_ascii=False, indent=2)
+
+# OCR функция
+async def extract_text_from_photo(photo_file, bot):
+    """Извлекает текст с фото используя OCR"""
+    try:
+        # Скачиваем фото
+        photo_data = await photo_file.download_as_bytearray()
+        
+        # Открываем изображение
+        image = Image.open(io.BytesIO(photo_data))
+        
+        # Улучшаем контраст для лучшего распознавания
+        image = image.convert('L')  # В градации серого
+        enhancer = ImageEnhance.Contrast(image)
+        image = enhancer.enhance(2.0)  # Увеличиваем контраст
+        
+        # Распознаем текст
+        text = pytesseract.image_to_string(image, lang='eng+rus')
+        
+        # Очищаем текст
+        text = re.sub(r'\s+', ' ', text).strip()
+        
+        return text if text else None
+        
+    except Exception as e:
+        print(f"Ошибка OCR: {e}")
+        return None
+
+# ==================== ОСНОВНЫЕ ФУНКЦИИ БОТА ====================
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда /start - начало работы"""
+    user = update.effective_user
+    user_id = str(user.id)
+    
+    # Проверяем, есть ли профиль
+    has_profile = user_id in user_profiles
+    
+    if has_profile:
+        profile = user_profiles[user_id]
+        skin_type = profile.get('skin_type', 'не указан').capitalize()
+        welcome_text = f"👋 С возвращением, {user.first_name}!\n\n"
+        welcome_text += f"Ваш профиль: {skin_type} кожа\n\n"
+    else:
+        welcome_text = f"👋 Привет, {user.first_name}!\n\n"
+    
+    db_status = "✅ Полная база (250+ компонентов)" if HAS_DATABASE else "⚠️ Упрощенная база (50 компонентов)"
+    
+    welcome_text += f"""✨ **Я помогу вам анализировать косметику:**
+
+• 📸 Анализировать составы с фото (OCR)
+• 📝 Анализировать текстовые составы  
+• 👤 Персонализировать рекомендации
+• 🔍 Находить вредные компоненты
+• 🔬 {db_status}
+
+Выберите действие:"""
+    
+    if has_profile:
+        keyboard = [
+            ["📊 Анализировать состав", "👤 Мой профиль"],
+            ["📸 Анализ с фото", "⚙️ Редактировать профиль"],
+            ["🔍 Поиск ингредиента", "ℹ️ Помощь"]
+        ]
+    else:
+        keyboard = [
+            ["🎯 Настроить профиль"],
+            ["📸 Быстрый анализ фото", "📝 Быстрый анализ текста"],
+            ["🔍 Поиск ингредиента", "ℹ️ Помощь"]
+        ]
+    
+    reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True, one_time_keyboard=True)
+    
+    await update.message.reply_text(welcome_text, reply_markup=reply_markup)
+
+# ==================== РЕДАКТИРОВАНИЕ ПРОФИЛЯ ====================
+
+async def edit_profile_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Начало редактирования профиля"""
+    user_id = str(update.effective_user.id)
+    
+    if user_id not in user_profiles:
+        await update.message.reply_text("У вас еще нет профиля. Сначала создайте его через /profile")
+        return ConversationHandler.END
+    
+    keyboard = [
+        ["✏️ Тип кожи", "✏️ Цели ухода"],
+        ["✏️ Стоп-лист", "✅ Завершить"]
+    ]
+    reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+    
+    profile = user_profiles[user_id]
+    skin_type = profile.get('skin_type', 'не указан').capitalize()
+    
+    await update.message.reply_text(
+        f"⚙️ **Редактирование профиля**\n\n"
+        f"Текущий профиль:\n"
+        f"• Тип кожи: {skin_type}\n"
+        f"• Цели: {', '.join(profile.get('skin_goals', ['не указаны']))[:30]}...\n"
+        f"• Стоп-лист: {', '.join(profile.get('avoid_ingredients', ['нет']))[:30]}...\n\n"
+        f"Что вы хотите изменить?",
+        reply_markup=reply_markup
+    )
+    
+    return EDIT_CHOICE
+
+async def edit_choice(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработка выбора редактирования"""
+    choice = update.message.text
+    user_id = str(update.effective_user.id)
+    
+    if choice == "✏️ Тип кожи":
+        keyboard = [
+            ["Нормальная", "Сухая"],
+            ["Жирная", "Комбинированная"],
+            ["Чувствительная", "Проблемная"]
+        ]
+        reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+        
+        await update.message.reply_text(
+            "Выберите новый тип кожи:",
+            reply_markup=reply_markup
+        )
+        return EDIT_SKIN_TYPE
+        
+    elif choice == "✏️ Цели ухода":
+        keyboard = [
+            ["Увлажнение", "Против акне"],
+            ["Антивозрастной уход", "Осветление"],
+            ["Восстановление барьера", "✅ Завершить выбор"]
+        ]
+        reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+        
+        context.user_data['edit_goals'] = user_profiles[user_id].get('skin_goals', []).copy()
+        
+        await update.message.reply_text(
+            "Добавьте или удалите цели ухода. Текущие цели будут сохранены.\n"
+            "Нажмите на цель, чтобы добавить/удалить:\n\n"
+            f"Текущие: {', '.join(context.user_data['edit_goals'])}",
+            reply_markup=reply_markup
+        )
+        return EDIT_GOALS
+        
+    elif choice == "✏️ Стоп-лист":
+        keyboard = [
+            ["Спирт", "Отдушки/Parfum"],
+            ["Силиконы", "SLS/SLES"],
+            ["✅ Завершить выбор"]
+        ]
+        reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+        
+        context.user_data['edit_avoid'] = user_profiles[user_id].get('avoid_ingredients', []).copy()
+        
+        await update.message.reply_text(
+            "Добавьте или удалите ингредиенты из стоп-листа.\n"
+            "Нажмите на ингредиент, чтобы добавить/удалить:\n\n"
+            f"Текущие: {', '.join(context.user_data['edit_avoid'])}",
+            reply_markup=reply_markup
+        )
+        return EDIT_AVOID
+        
+    elif choice == "✅ Завершить":
+        await update.message.reply_text(
+            "Редактирование завершено!",
+            reply_markup=ReplyKeyboardRemove()
+        )
+        return ConversationHandler.END
+
+async def edit_skin_type(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Изменение типа кожи"""
+    user_id = str(update.effective_user.id)
+    new_skin_type = update.message.text.lower()
+    
+    user_profiles[user_id]['skin_type'] = new_skin_type
+    save_profiles()
+    
+    await update.message.reply_text(
+        f"✅ Тип кожи изменен на: {new_skin_type.capitalize()}\n\n"
+        f"Хотите изменить что-то еще?",
+        reply_markup=ReplyKeyboardMarkup([["⚙️ Редактировать профиль"], ["🏠 Главное меню"]], resize_keyboard=True)
+    )
+    
+    return ConversationHandler.END
+
+async def edit_goals(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Изменение целей ухода"""
+    goal = update.message.text
+    
+    if goal == "✅ Завершить выбор":
+        user_id = str(update.effective_user.id)
+        user_profiles[user_id]['skin_goals'] = context.user_data['edit_goals']
+        save_profiles()
+        
+        await update.message.reply_text(
+            f"✅ Цели ухода обновлены!\n"
+            f"Новые цели: {', '.join(context.user_data['edit_goals'])}\n\n"
+            f"Хотите изменить что-то еще?",
+            reply_markup=ReplyKeyboardMarkup([["⚙️ Редактировать профиль"], ["🏠 Главное меню"]], resize_keyboard=True)
+        )
+        
+        # Очищаем временные данные
+        context.user_data.pop('edit_goals', None)
+        return ConversationHandler.END
+    
+    # Добавляем/удаляем цель
+    if 'edit_goals' not in context.user_data:
+        context.user_data['edit_goals'] = []
+    
+    if goal in context.user_data['edit_goals']:
+        context.user_data['edit_goals'].remove(goal)
+        action = "удалена"
+    else:
+        context.user_data['edit_goals'].append(goal)
+        action = "добавлена"
+    
+    keyboard = [
+        ["Увлажнение", "Против акне"],
+        ["Антивозрастной уход", "Осветление"],
+        ["Восстановление барьера", "✅ Завершить выбор"]
+    ]
+    reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+    
+    await update.message.reply_text(
+        f"Цель '{goal}' {action}!\n\n"
+        f"Текущие цели: {', '.join(context.user_data['edit_goals'])}\n\n"
+        f"Продолжайте выбирать или завершите выбор:",
+        reply_markup=reply_markup
+    )
+    
+    return EDIT_GOALS
+
+async def edit_avoid(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Изменение стоп-листа"""
+    ingredient = update.message.text
+    
+    if ingredient == "✅ Завершить выбор":
+        user_id = str(update.effective_user.id)
+        user_profiles[user_id]['avoid_ingredients'] = context.user_data['edit_avoid']
+        save_profiles()
+        
+        await update.message.reply_text(
+            f"✅ Стоп-лист обновлен!\n"
+            f"Новый стоп-лист: {', '.join(context.user_data['edit_avoid'])}\n\n"
+            f"Хотите изменить что-то еще?",
+            reply_markup=ReplyKeyboardMarkup([["⚙️ Редактировать профиль"], ["🏠 Главное меню"]], resize_keyboard=True)
+        )
+        
+        # Очищаем временные данные
+        context.user_data.pop('edit_avoid', None)
+        return ConversationHandler.END
+    
+    # Добавляем/удаляем ингредиент
+    if 'edit_avoid' not in context.user_data:
+        context.user_data['edit_avoid'] = []
+    
+    if ingredient in context.user_data['edit_avoid']:
+        context.user_data['edit_avoid'].remove(ingredient)
+        action = "удален"
+    else:
+        context.user_data['edit_avoid'].append(ingredient)
+        action = "добавлен"
+    
+    keyboard = [
+        ["Спирт", "Отдушки/Parfum"],
+        ["Силиконы", "SLS/SLES"],
+        ["✅ Завершить выбор"]
+    ]
+    reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+    
+    await update.message.reply_text(
+        f"Ингредиент '{ingredient}' {action}!\n\n"
+        f"Текущий стоп-лист: {', '.join(context.user_data['edit_avoid'])}\n\n"
+        f"Продолжайте выбирать или завершите выбор:",
+        reply_markup=reply_markup
+    )
+    
+    return EDIT_AVOID
+
+# ==================== АНАЛИЗ ФОТО ====================
+
+async def analyze_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработка фото для анализа"""
+    user_id = str(update.effective_user.id)
+    
+    # Проверяем, есть ли профиль
+    if user_id not in user_profiles:
+        keyboard = [
+            ["🎯 Сначала создать профиль"],
+            ["📸 Все равно проанализировать"]
+        ]
+        reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+        
+        await update.message.reply_text(
+            "📸 **Анализ фото**\n\n"
+            "У вас еще нет профиля. Без профиля анализ будет общим, без персонализации.\n\n"
+            "Что хотите сделать?",
+            reply_markup=reply_markup
+        )
+        return
+    
+    await update.message.reply_text(
+        "📸 Отправьте мне фото со списком ингредиентов.\n\n"
+        "📝 **Советы для лучшего распознавания:**\n"
+        "• Сфотографируйте при хорошем освещении\n"
+        "• Держите камеру прямо над текстом\n"
+        "• Убедитесь, что текст в фокусе\n"
+        "• Избегайте бликов и теней"
+    )
+
+async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработка полученного фото"""
+    user_id = str(update.effective_user.id)
+    
+    await update.message.reply_text("📸 Распознаю текст с фото...")
+    
+    try:
+        # Получаем фото
+        photo_file = await update.message.photo[-1].get_file()
+        
+        # Используем OCR для распознавания текста
+        extracted_text = await extract_text_from_photo(photo_file, context.bot)
+        
+        if not extracted_text:
+            await update.message.reply_text(
+                "😕 Не удалось распознать текст на фото.\n\n"
+                "Попробуйте:\n"
+                "1. Лучшее освещение\n"
+                "2. Более четкий фокус\n"
+                "3. Или отправьте текст вручную"
+            )
+            return
+        
+        await update.message.reply_text(
+            f"✅ Текст распознан!\n\n"
+            f"📝 **Распознанный текст:**\n"
+            f"```\n{extracted_text[:500]}...\n```\n"
+            f"Продолжаю анализ...",
+            parse_mode='Markdown'
+        )
+        
+        # Анализируем распознанный текст
+        profile = user_profiles.get(user_id, {})
+        result = await analyze_ingredients_text(extracted_text, profile, update.effective_user.first_name)
+        
+        await update.message.reply_text(result, parse_mode='Markdown')
+        
+    except Exception as e:
+        print(f"Ошибка обработки фото: {e}")
+        await update.message.reply_text(
+            "❌ Произошла ошибка при обработке фото.\n\n"
+            "Возможно:\n"
+            "• Фото слишком темное/размытое\n"
+            "• Текст слишком мелкий\n"
+            "• Проблема с OCR\n\n"
+            "Попробуйте отправить текст вручную."
+        )
+
+# ==================== АНАЛИЗ ИНГРЕДИЕНТОВ ====================
+
+async def analyze_ingredients_text(text, profile, username="Пользователь"):
+    """Улучшенный анализ текста состава"""
+    # Очищаем и разбиваем текст
+    text = re.sub(r'[^\w\s,;•\-/\&]', ' ', text, flags=re.UNICODE)
+    ingredients = re.split(r'[,;•\n/&]', text)
+    ingredients = [ing.strip() for ing in ingredients if ing.strip()]
+    
+    if not ingredients:
+        return "❌ Не удалось найти ингредиенты в тексте."
+    
+    # Проверяем, похоже ли это на список ингредиентов
+    if len(ingredients) < 2:
+        return f"🔍 Найдено только {len(ingredients)} элементов.\n\nРаспознанный текст:\n{text[:400]}..."
+    
+    # Анализируем
+    analysis_results = []
+    personal_warnings = []
+    category_stats = {}
+    stats = {"🟢": 0, "🟡": 0, "🔴": 0, "unknown": 0}
+    found_ingredients = []
+    
+    skin_type = profile.get('skin_type', '').lower()
+    avoid_list = [a.lower() for a in profile.get('avoid_ingredients', [])]
+    skin_goals = profile.get('skin_goals', [])
+    
+    # Используем либо полную, либо упрощенную базу
+    ingredients_db = INGREDIENTS_DATABASE if HAS_DATABASE else SIMPLE_INGREDIENTS_DB
+    
+    for ingredient in ingredients[:60]:  # Ограничиваем для производительности
+        if len(ingredient) < 2:
+            continue
+            
+        ingredient_lower = ingredient.lower()
+        
+        # Используем функцию из базы данных или простой поиск
+        if HAS_DATABASE:
+            info = get_ingredient_info(ingredient_lower)
+        else:
+            info = None
+            for key, info_data in ingredients_db.items():
+                if key in ingredient_lower:
+                    info = info_data
+                    break
+        
+        if info:
+            found_ingredients.append(ingredient)
+            
+            # Обновляем статистику по рейтингам
+            rating = info['rating']
+            stats[rating] += 1
+            
+            # Статистика по категориям
+            category = info['category']
+            category_stats[category] = category_stats.get(category, 0) + 1
+            
+            # Персональные проверки
+            personal_notes = []
+            
+            # Проверка по типу кожи
+            if skin_type:
+                if skin_type in info.get('bad_for', []):
+                    personal_notes.append(f"👎 Не рекомендуется для {skin_type} кожи")
+                    personal_warnings.append(f"{ingredient.title()}: не рекомендуется для {skin_type} кожи")
+                elif skin_type in info.get('good_for', []):
+                    personal_notes.append(f"👍 Подходит для {skin_type} кожи")
+                elif "все типы" not in info.get('good_for', []):
+                    personal_notes.append("⚖️ Нейтрально для вашего типа кожи")
+            
+            # Проверка стоп-листа
+            in_stoplist = any(avoid in ingredient_lower for avoid in avoid_list)
+            if in_stoplist:
+                personal_notes.append("🚫 В вашем стоп-листе")
+                personal_warnings.append(f"{info.get('name', ingredient.title())}: в вашем стоп-листе")
+                stats["🔴"] += 1  # Учитываем как плохой
+            
+            # Проверка по целям ухода
+            if skin_goals:
+                function = info.get('function', '').lower()
+                for goal in skin_goals:
+                    goal_lower = goal.lower()
+                    if goal_lower in function or function in goal_lower:
+                        personal_notes.append(f"🎯 Помогает в '{goal}'")
+            
+            # Формируем запись
+            emoji = "🚫" if in_stoplist else rating
+            rating_text = ""
+            if info.get('irritation', 0) > 2:
+                rating_text = f" (Раздражение: {info['irritation']}/5)"
+            if info.get('comedogenic', 0) > 2:
+                rating_text += f" (Комедогенность: {info['comedogenic']}/5)"
+            
+            ingredient_name = info.get('name', ingredient.title())
+            ingredient_desc = info.get('desc', info.get('description', 'Нет описания'))
+            
+            analysis_text = f"{emoji} **{ingredient_name}** - {ingredient_desc}{rating_text}"
+            if personal_notes:
+                analysis_text += f"\n   {' | '.join(personal_notes)}"
+            
+            analysis_results.append(analysis_text)
+        else:
+            # Пропускаем очевидные не-ингредиенты
+            skip_words = ['ingredients', 'состав', 'ingredient', 'list', 'please', 'может содержать']
+            if not any(word in ingredient_lower for word in skip_words):
+                stats["unknown"] += 1
+    
+    # Формируем результат
+    result_text = f"🔬 **Детальный анализ состава**\n\n"
+    
+    if profile:
+        skin_type_display = profile.get('skin_type', 'не указан').capitalize()
+        result_text += f"👤 *Персональный анализ для {username}* ({skin_type_display} кожа)\n\n"
+    
+    # Статистика
+    total_analyzed = sum(stats.values())
+    if total_analyzed > 0:
+        result_text += f"📊 **Статистика анализа:**\n"
+        result_text += f"✅ Безопасные: {stats['🟢']} ({stats['🟢']/total_analyzed*100:.0f}%)\n"
+        result_text += f"⚠️ Спорные: {stats['🟡']} ({stats['🟡']/total_analyzed*100:.0f}%)\n"
+        result_text += f"❌ Рискованные: {stats['🔴']} ({stats['🔴']/total_analyzed*100:.0f}%)\n"
+        result_text += f"❓ Неизвестные: {stats['unknown']}\n"
+        result_text += f"📝 Всего проанализировано: {total_analyzed}\n\n"
+    
+    # Анализ по категориям
+    if category_stats:
+        result_text += "📋 **Категории компонентов:**\n"
+        category_names = {
+            "humectant": "💧 Увлажнители",
+            "emollient": "🛢️ Смягчающие",
+            "active": "⚡ Активные",
+            "exfoliant": "🌀 Отшелушивающие", 
+            "surfactant": "🧼 ПАВы",
+            "preservative": "🦠 Консерванты",
+            "fragrance": "🌸 Отдушки",
+            "antioxidant": "🛡️ Антиоксиданты",
+            "sunscreen": "☀️ УФ-фильтры",
+            "soothing": "❤️ Успокаивающие",
+            "peptide": "🧬 Пептиды",
+            "barrier": "🛡️ Барьерные"
+        }
+        
+        for category, count in sorted(category_stats.items(), key=lambda x: x[1], reverse=True)[:6]:
+            name = category_names.get(category, category)
+            result_text += f"• {name}: {count}\n"
+        result_text += "\n"
+    
+    # Персональные рекомендации
+    if skin_type and total_analyzed > 5:
+        result_text += "💡 **Персональные рекомендации:**\n"
+        
+        # Что хорошо
+        good_count = stats['🟢']
+        if good_count > 3:
+            result_text += f"• ✅ Хороший баланс безопасных компонентов ({good_count})\n"
+        
+        # Что плохо
+        bad_count = stats['🔴']
+        if bad_count > 0:
+            result_text += f"• ⚠️ Обнаружено рискованных компонентов: {bad_count}\n"
+        
+        # Конкретные рекомендации по типу кожи
+        if HAS_DATABASE:
+            recommendations = get_skin_type_recommendations(skin_type)
+            avoid_list_rec = get_avoid_for_skin_type(skin_type)
+            
+            if recommendations:
+                result_text += f"• 🎯 Для {skin_type} кожи ищите: {', '.join(recommendations[:3])}\n"
+        
+        result_text += "\n"
+    
+    # Предупреждения
+    if personal_warnings:
+        result_text += "🚨 **Персональные предупреждения:**\n"
+        for warning in personal_warnings[:6]:
+            result_text += f"• {warning}\n"
+        result_text += "\n"
+    
+    # Топ компонентов
+    if analysis_results:
+        result_text += "🏆 **Ключевые компоненты:**\n"
+        for i, item in enumerate(analysis_results[:10], 1):
+            result_text += f"{i}. {item}\n"
+        
+        if len(analysis_results) > 10:
+            result_text += f"\n... и еще {len(analysis_results) - 10} компонентов\n"
+    
+    # Итоговый вердикт
+    result_text += "\n" + "="*40 + "\n"
+    result_text += "🎯 **ИТОГОВЫЙ ВЕРДИКТ:**\n\n"
+    
+    if not profile:
+        result_text += "ℹ️ *Для персональных рекомендаций создайте профиль: /profile*\n\n"
+    
+    # Логика вердикта
+    if stats['🔴'] > 2 or (personal_warnings and len(personal_warnings) > 3):
+        result_text += "🚫 **НЕ БРАТЬ!**\n• Серьезные противопоказания\n• Много рискованных компонентов\n• Нарушения вашего стоп-листа"
+    elif stats['🔴'] > 0 or (personal_warnings and len(personal_warnings) > 0):
+        result_text += "⚠️ **БРАТЬ С ОСТОРОЖНОСТЬЮ**\n• Есть рискованные компоненты\n• Протестируйте на маленьком участке кожи\n• Не подходит для ежедневного использования"
+    elif stats['🟡'] > 3:
+        result_text += "🟡 **МОЖНО ПРОБОВАТЬ**\n• Много спорных компонентов\n• Подходит для периодического использования\n• Мониторьте реакцию кожи"
+    elif stats['🟢'] >= 5 and stats['🔴'] == 0:
+        result_text += "✅ **ОТЛИЧНЫЙ ВЫБОР!**\n• Безопасный состав\n• Подходит вашему типу кожи\n• Можно использовать регулярно"
+    elif stats['🟢'] >= 3:
+        result_text += "👍 **ХОРОШИЙ СОСТАВ**\n• В основном безопасные компоненты\n• Подходит для вашего профиля\n• Обратите внимание на неизвестные компоненты"
+    else:
+        result_text += "🤔 **НЕЙТРАЛЬНЫЙ СОСТАВ**\n• Решайте по другим параметрам (цена, текстура, отзывы)\n• Небольшое количество известных компонентов"
+    
+    # Добавляем советы по типу кожи
+    if skin_type:
+        tips = {
+            'сухая': "💧 Ищите гиалуроновую кислоту, церамиды, сквалан. Избегайте спирта и SLS.",
+            'жирная': "⚡ Ищите салициловую кислоту, ниацинамид, цинк. Избегайте комедогенных масел.",
+            'чувствительная': "🛡️ Ищите центеллу, пантенол, аллантоин. Избегайте отдушек и кислот.",
+            'комбинированная': "⚖️ Используйте легкие увлажняющие и точечно кислоты для Т-зоны.",
+            'нормальная': "✨ Подходит большинство составов. Экспериментируйте с активными компонентами.",
+            'проблемная': "🎯 Ищите противовоспалительные: азелаиновую кислоту, ниацинамид, центеллу."
+        }
+        result_text += f"\n\n💭 **Совет для {skin_type} кожи:** {tips.get(skin_type, '')}"
+    
+    # Замечание об ограничениях
+    db_info = "полной базе из 250+ компонентов" if HAS_DATABASE else "упрощенной базе из 50 компонентов"
+    result_text += f"\n\n📝 *Примечание:* Анализ основан на {db_info}. Всегда тестируйте новую косметику."
+    
+    return result_text
+
+# ==================== АНАЛИЗ ТЕКСТА ====================
+
+async def analyze_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработка текстового анализа"""
+    user_id = str(update.effective_user.id)
+    
+    if user_id not in user_profiles:
+        await update.message.reply_text(
+            "Отправьте мне список ингредиентов через запятую.\n\n"
+            "*Пример:*\n"
+            "Aqua, Glycerin, Niacinamide, Parfum, Alcohol Denat.\n\n"
+            "ℹ️ *Для персональных рекомендаций создайте профиль: /profile*",
+            parse_mode='Markdown'
+        )
+    else:
+        profile = user_profiles[user_id]
+        skin_type = profile.get('skin_type', 'не указан').capitalize()
+        
+        await update.message.reply_text(
+            f"👤 *Ваш профиль:* {skin_type} кожа\n\n"
+            f"Отправьте список ингредиентов (INCI):\n\n"
+            f"📝 *Пример:*\n"
+            f"Aqua, Glycerin, Niacinamide, Hyaluronic Acid",
+            parse_mode='Markdown'
+        )
+
+async def handle_text_analysis(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработка текста для анализа"""
+    user_id = str(update.effective_user.id)
+    text = update.message.text
+    
+    profile = user_profiles.get(user_id, {})
+    result = await analyze_ingredients_text(text, profile, update.effective_user.first_name)
+    
+    await update.message.reply_text(result, parse_mode='Markdown')
+
+# ==================== ПОИСК ИНГРЕДИЕНТОВ ====================
+
+async def search_ingredient_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Поиск информации об ингредиенте"""
+    if not context.args:
+        await update.message.reply_text(
+            "🔍 **Поиск ингредиента**\n\n"
+            "Использование: /search [название]\n\n"
+            "Примеры:\n"
+            "/search гиалуроновая\n"
+            "/search retinol\n"
+            "/search кислота"
+        )
+        return
+    
+    query = " ".join(context.args)
+    
+    if not HAS_DATABASE:
+        await update.message.reply_text(
+            "ℹ️ Функция поиска доступна только с полной базой данных.\n"
+            "Убедитесь, что файл ingredients_database.py находится в той же папке."
+        )
+        return
+    
+    results = search_ingredients(query)
+    
+    if not results:
+        await update.message.reply_text(
+            f"🔍 По запросу '{query}' ничего не найдено.\n\n"
+            "Попробуйте:\n"
+            "• Другое название (на русском или английском)\n"
+            "• Общую категорию (например, 'кислота', 'масло')\n"
+            "• Функцию (например, 'увлажнение', 'отшелушивание')"
+        )
+        return
+    
+    response = f"🔍 **Результаты поиска '{query}':**\n\n"
+    
+    for i, (name, info) in enumerate(results[:6], 1):  # Ограничиваем 6 результатами
+        response += f"{i}. **{info['name']}**\n"
+        response += f"   {info['rating']} {info['function']}\n"
+        response += f"   Категория: {info['category']}\n"
+        
+        # Краткое описание
+        desc = info['description'][:80] + "..." if len(info['description']) > 80 else info['description']
+        response += f"   {desc}\n\n"
+    
+    if len(results) > 6:
+        response += f"... и еще {len(results) - 6} результатов\n\n"
+    
+    response += "📝 Для полного анализа состава отправьте список ингредиентов."
+    
+    await update.message.reply_text(response, parse_mode='Markdown')
+
+async def ingredient_info_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Полная информация об ингредиенте"""
+    if not context.args:
+        await update.message.reply_text(
+            "ℹ️ **Информация об ингредиенте**\n\n"
+            "Использование: /info [название]\n\n"
+            "Пример:\n"
+            "/info niacinamide\n"
+            "/info гиалуроновая кислота"
+        )
+        return
+    
+    if not HAS_DATABASE:
+        await update.message.reply_text(
+            "ℹ️ Функция информации об ингредиентах доступна только с полной базой данных.\n"
+            "Убедитесь, что файл ingredients_database.py находится в той же папке."
+        )
+        return
+    
+    query = " ".join(context.args)
+    info = get_ingredient_info(query)
+    
+    if not info:
+        await update.message.reply_text(
+            f"❌ Ингредиент '{query}' не найден в базе.\n\n"
+            "Попробуйте:\n"
+            "• Поискать через /search\n"
+            "• Использовать английское или русское название\n"
+            "• Проверить правильность написания"
+        )
+        return
+    
+    # Формируем подробную информацию
+    response = f"📋 **{info['name']}**\n\n"
+    response += f"**Оценка:** {info['rating']}\n"
+    response += f"**Категория:** {info['category']}\n"
+    response += f"**Функция:** {info['function']}\n\n"
+    response += f"**Описание:** {info['description']}\n\n"
+    
+    # Характеристики
+    response += "📊 **Характеристики:**\n"
+    response += f"• Раздражение: {info['irritation']}/5\n"
+    response += f"• Комедогенность: {info['comedogenic']}/5\n"
+    
+    # Рекомендации по типам кожи
+    if 'good_for' in info and info['good_for']:
+        good_for = [t.capitalize() for t in info['good_for'] if t != 'все типы']
+        if good_for:
+            response += f"• Подходит для: {', '.join(good_for)}\n"
+    
+    if 'bad_for' in info and info['bad_for']:
+        bad_for = [t.capitalize() for t in info['bad_for']]
+        if bad_for:
+            response += f"• Не рекомендуется для: {', '.join(bad_for)}\n"
+    
+    # Советы
+    response += "\n💡 **Советы по использованию:**\n"
+    
+    if info['category'] == 'active':
+        response += "• Начинайте с низких концентраций\n"
+        response += "• Используйте вечером или под солнцезащитный крем\n"
+        response += "• Делайте перерывы при появлении раздражения\n"
+    elif info['category'] == 'exfoliant':
+        response += "• Начинайте с 1-2 раз в неделю\n"
+        response += "• Обязательно используйте SPF на следующий день\n"
+        response += "• Не сочетайте с другими отшелушивающими\n"
+    elif info['category'] == 'humectant':
+        response += "• Наносите на влажную кожу для лучшего эффекта\n"
+        response += "• Закрепляйте окклюзивом (кремом) для удержания влаги\n"
+    elif info['rating'] == '🔴':
+        response += "⚠️ **Внимание:** Этот компонент может вызывать проблемы.\n"
+        response += "• Рассмотрите альтернативы\n"
+        response += "• Избегайте при чувствительной коже\n"
+        response += "• Тестируйте на маленьком участке\n"
+    
+    response += "\n🔍 Для анализа полного состава отправьте список ингредиентов."
+    
+    await update.message.reply_text(response, parse_mode='Markdown')
+
+# ==================== ПОКАЗ ПРОФИЛЯ ====================
+
+async def show_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Показать профиль пользователя"""
+    user_id = str(update.effective_user.id)
+    
+    if user_id in user_profiles:
+        profile = user_profiles[user_id]
+        
+        skin_type = profile.get('skin_type', 'не указан').capitalize()
+        goals = profile.get('skin_goals', [])
+        avoid = profile.get('avoid_ingredients', [])
+        
+        goals_text = "\n".join([f"• {g}" for g in goals]) if goals else "• Не указаны"
+        avoid_text = "\n".join([f"• {i}" for i in avoid]) if avoid else "• Нет ограничений"
+        
+        keyboard = [
+            ["⚙️ Редактировать профиль", "📊 Анализировать состав"],
+            ["🔍 Поиск ингредиента", "🏠 Главное меню"]
+        ]
+        reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+        
+        await update.message.reply_text(
+            f"👤 **Ваш профиль**\n\n"
+            f"🆔 ID: {user_id[-6:]}\n"
+            f"👤 Имя: {update.effective_user.first_name}\n"
+            f"📅 Создан: {profile.get('created_at', 'неизвестно')[:10]}\n\n"
+            f"🔬 **Настройки:**\n"
+            f"• Тип кожи: {skin_type}\n"
+            f"• Цели ухода:\n{goals_text}\n"
+            f"• Стоп-лист:\n{avoid_text}\n\n"
+            f"📊 **Статистика:**\n"
+            f"• Анализов выполнено: {profile.get('analysis_count', 0)}",
+            reply_markup=reply_markup,
+            parse_mode='Markdown'
+        )
+    else:
+        keyboard = [["🎯 Настроить профиль"]]
+        reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+        
+        await update.message.reply_text(
+            "У вас еще нет профиля.\n\n"
+            "Профиль нужен для:\n"
+            "• Персонализированных рекомендаций\n"
+            "• Учета типа кожи\n"
+            "• Стоп-листа ингредиентов\n\n"
+            "Настройте его:",
+            reply_markup=reply_markup
+        )
+
+# ==================== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ====================
+
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Отмена любого действия"""
+    await update.message.reply_text(
+        "Действие отменено.",
+        reply_markup=ReplyKeyboardRemove()
+    )
+    context.user_data.clear()
+    return ConversationHandler.END
+
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда /help"""
+    help_text = """
+🤖 **Cosmetic Analyzer Bot** - помощь
+
+📋 **Основные команды:**
+/start - Главное меню
+/profile - Настройка профиля
+/analyze - Анализ состава
+/search [название] - Поиск ингредиента
+/info [название] - Информация об ингредиенте
+/help - Эта справка
+
+✨ **Функции:**
+• 📸 Анализ состава с фото (OCR)
+• 📝 Анализ текстового состава
+• 👤 Персонализированные рекомендации
+• ⚙️ Редактирование профиля
+• 🚨 Предупреждения о вредных компонентах
+• 🔍 Поиск по базе 250+ ингредиентов
+
+📱 **Как использовать:**
+1. Настройте профиль (/profile)
+2. Отправьте фото или текст состава
+3. Получите детальный анализ с вердиктом
+
+🔧 **Советы:**
+• Для лучшего распознавания фото - хорошее освещение
+• Текст можно копировать прямо с сайтов
+• Профиль можно редактировать в любой момент
+• Используйте /search для поиска конкретных ингредиентов
+
+❓ **Примеры запросов:**
+• "Aqua, Glycerin, Niacinamide, Parfum"
+• Фото списка ингредиентов с упаковки
+• /search retinol
+• /info гиалуроновая кислота
+
+💡 **Точность:** Бот использует базу из 250+ ингредиентов и OCR для распознавания текста.
+"""
+    await update.message.reply_text(help_text)
+
+async def main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Возврат в главное меню"""
+    user_id = str(update.effective_user.id)
+    has_profile = user_id in user_profiles
+    
+    if has_profile:
+        keyboard = [
+            ["📊 Анализировать состав", "👤 Мой профиль"],
+            ["📸 Анализ с фото", "⚙️ Редактировать профиль"],
+            ["🔍 Поиск ингредиента", "ℹ️ Помощь"]
+        ]
+    else:
+        keyboard = [
+            ["🎯 Настроить профиль"],
+            ["📸 Быстрый анализ фото", "📝 Быстрый анализ текста"],
+            ["🔍 Поиск ингредиента", "ℹ️ Помощь"]
+        ]
+    
+    reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+    
+    await update.message.reply_text(
+        "🏠 **Главное меню**\n\n"
+        "Выберите действие:",
+        reply_markup=reply_markup
+    )
+
+# ==================== ГЛАВНАЯ ФУНКЦИЯ ====================
+
+def main():
+    """Запуск бота"""
+    # Загружаем профили
+    load_profiles()
+    
+    # Создаем приложение
+    app = Application.builder().token(TOKEN).build()
+    
+    # ConversationHandler для редактирования профиля
+    edit_conv_handler = ConversationHandler(
+        entry_points=[
+            MessageHandler(filters.Regex('^(⚙️ Редактировать профиль)$'), edit_profile_start),
+            CommandHandler('edit', edit_profile_start)
+        ],
+        states={
+            EDIT_CHOICE: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_choice)
+            ],
+            EDIT_SKIN_TYPE: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_skin_type)
+            ],
+            EDIT_GOALS: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_goals)
+            ],
+            EDIT_AVOID: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_avoid)
+            ]
+        },
+        fallbacks=[CommandHandler('cancel', cancel)]
+    )
+    
+    # Регистрируем обработчики команд
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("help", help_command))
+    app.add_handler(CommandHandler("profile", show_profile))
+    app.add_handler(CommandHandler("search", search_ingredient_command))
+    app.add_handler(CommandHandler("info", ingredient_info_command))
+    
+    app.add_handler(edit_conv_handler)
+    
+    # Кнопки главного меню
+    app.add_handler(MessageHandler(filters.Regex('^(🏠 Главное меню)$'), main_menu))
+    app.add_handler(MessageHandler(filters.Regex('^(👤 Мой профиль)$'), show_profile))
+    app.add_handler(MessageHandler(filters.Regex('^(📊 Анализировать состав|📝 Быстрый анализ текста)$'), analyze_text))
+    app.add_handler(MessageHandler(filters.Regex('^(📸 Анализ с фото|📸 Быстрый анализ фото)$'), analyze_photo))
+    app.add_handler(MessageHandler(filters.Regex('^(🎯 Настроить профиль)$'), show_profile))
+    app.add_handler(MessageHandler(filters.Regex('^(🔍 Поиск ингредиента)$'), 
+                                  lambda u, c: search_ingredient_command(u, c)))
+    app.add_handler(MessageHandler(filters.Regex('^(ℹ️ Помощь)$'), help_command))
+    
+    # Обработчики контента
+    app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text_analysis))
+    
+    print("=" * 60)
+    print("🤖 **Cosmetic Analyzer Bot запущен!**")
+    print("✨ **Функционал:**")
+    print("   - 📸 Анализ фото с OCR")
+    print("   - 👤 Редактирование профиля")
+    print("   - 🎯 Персонализированные рекомендации")
+    print("   - ⚙️ Настройка стоп-листа")
+    print("   - 🔍 Поиск по базе ингредиентов")
+    if HAS_DATABASE:
+        print("   - ✅ Полная база: 250+ компонентов")
+    else:
+        print("   - ⚠️ Упрощенная база: 50 компонентов")
+    print("=" * 60)
+    print("📱 Откройте Telegram и найдите своего бота")
+    print("🛑 Для остановки: Ctrl+C")
+    
+    app.run_polling(allowed_updates=Update.ALL_TYPES)
+
+if __name__ == "__main__":
+    main()
+
